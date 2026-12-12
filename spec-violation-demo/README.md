@@ -31,4 +31,4 @@ lake build
 git switch pr/tax-rounding && (cd spec-violation-demo && lake build)
 ```
 
-解説記事: [`../qiita/lean-spec-violation-demo.md`](../qiita/lean-spec-violation-demo.md)
+解説記事: [`../public/lean-spec-violation-demo.md`](../public/lean-spec-violation-demo.md)

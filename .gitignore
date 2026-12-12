@@ -1,0 +1,9 @@
+.remote
+node_modules
+
+# Qiita から取得された既存記事は管理しない（このリポジトリで書く記事だけを追跡する）
+/public/*.md
+!/public/lean-spec-violation-demo.md
+
+# 作業用のクローン
+/lean-sample/
