@@ -1,17 +1,19 @@
 ---
-title: Lean で仕様違反を検出する #2 Gin の API を go-lean で Lean に変換し、認可の仕様違反を PR で落とす
+title: Lean で仕様違反を検出する
 tags:
   - Go
-  - Lean
-  - Lean4
+  - lean
+  - lean4
   - 形式検証
-  - セキュリティ
+  - Security
 private: false
-updated_at: ''
-id: null
+updated_at: '2026-12-12T22:28:57+09:00'
+id: 6ae9bc92a1a4cc7c30f5
 organization_url_name: null
 slide: false
 ignorePublish: false
+posting_campaign_uuid: null
+agreed_posting_campaign_term: false
 ---
 
 :::note info
