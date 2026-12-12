@@ -1,17 +1,19 @@
 ---
 title: 仕様を破る PR を Lean 4 で落とす ― 税込価格の計算と API 認可（IDOR）の例
 tags:
-  - Lean
-  - Lean4
+  - lean
+  - lean4
   - 形式検証
   - 定理証明
-  - セキュリティ
+  - Security
 private: true
-updated_at: '2026-12-12T20:51:34+09:00'
+updated_at: '2026-12-12T20:53:51+09:00'
 id: 31b6ab313e5b738b24d1
 organization_url_name: null
 slide: false
 ignorePublish: false
+posting_campaign_uuid: null
+agreed_posting_campaign_term: false
 ---
 
 ## はじめに
