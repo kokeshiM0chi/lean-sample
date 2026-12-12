@@ -6,7 +6,7 @@ tags:
   - 形式検証
   - 定理証明
   - Security
-private: true
+private: false
 updated_at: '2026-12-12T20:53:51+09:00'
 id: 31b6ab313e5b738b24d1
 organization_url_name: null
