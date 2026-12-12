@@ -1,0 +1,5 @@
+# 仕様・検査の仕組みの変更には仕様オーナーのレビューを必須にする
+/spec-violation-demo/SpecDemo/**/Spec.lean  @kokeshiM0chi
+/spec-violation-demo/SpecDemo/Audit.lean    @kokeshiM0chi
+/spec-violation-demo/lakefile.toml          @kokeshiM0chi
+/.github/                                   @kokeshiM0chi
