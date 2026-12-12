@@ -1,11 +1,17 @@
 # Please set 'QIITA_TOKEN' secret to your repository
+#
+# increments/qiita-cli/actions/publish は `git add ./public/*` で書き戻すため、
+# .gitignore で無視している「Qiita から取得した既存記事」があると失敗する。
+# 同じ処理を、無視ファイルを飛ばす `git add public` で行う。
 name: Publish articles
 
 on:
   push:
     branches:
       - main
-      - master
+    paths:
+      - "public/**"
+      - ".github/workflows/publish.yml"
   workflow_dispatch:
 
 permissions:
@@ -20,10 +26,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: increments/qiita-cli/actions/publish@v1
+      - uses: actions/setup-node@v4
         with:
-          qiita-token: ${{ secrets.QIITA_TOKEN }}
-          root: "."
+          node-version: 24
+      - name: Install qiita-cli
+        run: npm install -g @qiita/qiita-cli@v1.13.0
+      - name: Publish articles
+        run: qiita publish --all --root .
+        env:
+          QIITA_TOKEN: ${{ secrets.QIITA_TOKEN }}
+      - name: Commit and push diff
+        run: |
+          git add public
+          if ! git diff --staged --exit-code --quiet; then
+            git config --global user.name 'github-actions[bot]'
+            git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Updated by qiita-cli"
+            git push
+          fi
