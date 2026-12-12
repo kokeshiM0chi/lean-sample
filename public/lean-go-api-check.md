@@ -1,5 +1,5 @@
 ---
-title: Lean で仕様違反を検出する
+title: 'Lean で仕様違反を検出する #2 Gin の API を go-lean で Lean に変換し、認可の仕様違反を PR で落とす'
 tags:
   - Go
   - lean

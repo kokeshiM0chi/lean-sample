@@ -1,5 +1,5 @@
 ---
-title: Lean で仕様違反を検出する
+title: 'Lean で仕様違反を検出する #1 仕様を破る PR を Lean 4 で落とす ― 税込価格の計算と API 認可（IDOR）の例'
 tags:
   - lean
   - lean4
