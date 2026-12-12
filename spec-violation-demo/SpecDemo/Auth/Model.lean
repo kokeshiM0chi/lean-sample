@@ -42,6 +42,8 @@ inductive Request
   | listMyDocs
   /-- PUT /docs/:id -/
   | updateDoc (id : DocId) (body : String)
+  /-- GET /users/:userId/docs （チーム機能のために追加） -/
+  | listUserDocs (owner : UserId)
   deriving Repr
 
 /-- API のレスポンス -/

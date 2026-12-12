@@ -27,5 +27,7 @@ def handle (db : DB) (u : User) : Request → Response × DB
         -- ID が同じでも、自分のドキュメントだけを書き換える
         (.ok, db.map fun x => if x.id = id ∧ x.owner = u.id then { x with body := body } else x)
       else (.error .forbidden, db)
+  | .listUserDocs owner =>
+    (.docs (db.filter (·.owner == owner)), db)
 
 end SpecDemo.Auth
