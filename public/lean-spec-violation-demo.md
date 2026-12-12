@@ -7,7 +7,7 @@ tags:
   - 定理証明
   - Security
 private: false
-updated_at: '2026-12-12T22:28:57+09:00'
+updated_at: '2026-12-12T22:29:34+09:00'
 id: 31b6ab313e5b738b24d1
 organization_url_name: null
 slide: false
