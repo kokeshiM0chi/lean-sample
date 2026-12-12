@@ -42,6 +42,8 @@ inductive Request
   | listMyDocs
   /-- PUT /docs/:id -/
   | updateDoc (id : DocId) (body : String)
+  /-- PATCH /docs/:id/title （タイトル変更 API を追加） -/
+  | renameDoc (id : DocId) (title : String)
   deriving Repr
 
 /-- API のレスポンス -/
