@@ -1,17 +1,19 @@
 ---
-title: 'Lean で仕様違反を検出する おまけ go-lean と Google Anneal の違い ― 「変換が正しいか」をどこまで保証するか'
+title: Lean で仕様違反を検出する おまけ go-lean と Google Anneal の違い ― 「変換が正しいか」をどこまで保証するか
 tags:
   - Go
   - Rust
-  - Lean4
+  - lean4
   - 形式検証
   - AIエージェント
 private: false
-updated_at: ''
-id: null
+updated_at: '2026-12-13T14:46:18+09:00'
+id: 97f95189112358bda070
 organization_url_name: null
 slide: false
 ignorePublish: false
+posting_campaign_uuid: null
+agreed_posting_campaign_term: false
 ---
 
 :::note info
