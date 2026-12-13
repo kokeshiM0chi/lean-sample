@@ -22,6 +22,7 @@ agreed_posting_campaign_term: false
 1. [仕様を破る PR を Lean 4 で落とす ― 税込価格の計算と API 認可（IDOR）の例](https://qiita.com/kokeshiM0chi/items/31b6ab313e5b738b24d1)
 2. [Go の API を go-lean で Lean に変換し、認可の仕様違反を PR で落とす](https://qiita.com/kokeshiM0chi/items/6ae9bc92a1a4cc7c30f5)
 - **おまけ：go-lean と Google Anneal の違い（この記事）**
+- [おまけ2：なぜ Lean は仕様書代わりになり、Go や Java のコードはならないのか](https://qiita.com/kokeshiM0chi/items/da035a2c4d20816e71bc)
 :::
 
 ## はじめに
