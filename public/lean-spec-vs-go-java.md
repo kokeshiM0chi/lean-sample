@@ -7,11 +7,13 @@ tags:
   - 形式検証
   - 仕様
 private: false
-updated_at: ''
-id: null
+updated_at: '2026-12-13T22:25:00+09:00'
+id: da035a2c4d20816e71bc
 organization_url_name: null
 slide: false
 ignorePublish: false
+posting_campaign_uuid: null
+agreed_posting_campaign_term: false
 ---
 
 :::note info
