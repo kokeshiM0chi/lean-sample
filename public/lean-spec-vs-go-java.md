@@ -7,7 +7,7 @@ tags:
   - lean4
   - 形式検証
 private: false
-updated_at: '2026-12-13T22:25:00+09:00'
+updated_at: '2026-12-13T22:56:32+09:00'
 id: da035a2c4d20816e71bc
 organization_url_name: null
 slide: false
