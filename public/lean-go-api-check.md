@@ -1,5 +1,5 @@
 ---
-title: 'Lean で仕様違反を検出する #2 Gin の API を go-lean で Lean に変換し、認可の仕様違反を PR で落とす'
+title: 'Lean で仕様違反を検出する #2 Go の API を go-lean で Lean に変換し、認可の仕様違反を PR で落とす'
 tags:
   - Go
   - lean
@@ -20,7 +20,7 @@ agreed_posting_campaign_term: false
 **連載「Lean で仕様違反を検出する」**
 
 1. [仕様を破る PR を Lean 4 で落とす ― 税込価格の計算と API 認可（IDOR）の例](https://qiita.com/kokeshiM0chi/items/31b6ab313e5b738b24d1)
-2. **Gin の API を go-lean で Lean に変換し、認可の仕様違反を PR で落とす（この記事）**
+2. **Go の API を go-lean で Lean に変換し、認可の仕様違反を PR で落とす（この記事）**
 :::
 
 ## はじめに
@@ -34,7 +34,7 @@ agreed_posting_campaign_term: false
 
 第2回では、この差を詰めます。
 
-- **Go（Gin）で実際に動く API** を書く。ログインしたユーザごとに、自分のドキュメントにしか触れないリソース境界を持たせる
+- **Go で実際に動く API** を書く。ログインしたユーザごとに、自分のドキュメントにしか触れないリソース境界を持たせる
 - その認可のコアを、**[go-lean](https://github.com/kokeshiM0chi/go-lean) で Go から Lean に自動変換** する
 - 第1回の仕様を **そのまま再利用** して、変換された Go のコードが仕様を満たすことを証明する
 - 仕様を破る PR を CI で落とす。**Go のテストは通るのに、証明で落ちる** 例も見せます
@@ -43,7 +43,7 @@ agreed_posting_campaign_term: false
 
 :::note warn
 第1回と同じく、この例は **認証済みのユーザが前提** で、Lean で検証しているのは **認可（リソース境界）** です。
-ログイン（認証）は Gin 側で普通に実装していて、Lean の検証の対象外です。
+ログイン（認証）は HTTP 層で普通に実装していて、Lean の検証の対象外です。
 :::
 
 ## Go のコードを Lean で検査する3つの方法
@@ -83,7 +83,7 @@ lean-go-api-check/
 │   └── authz_verify.lean   # go-lean が生成する検査（sorry や独自の公理がないか）
 ├── spec/AuthzGeneric.lean  # 認可の仕様の一般形（第1回の仕様とつなぐ）
 ├── internal/store/         # インメモリ DB。読み書きは必ず authz.Handle を通る
-├── server/                 # Gin の API（ログイン、HTTP と authz の型の変換）
+├── server/                 # HTTP の API（ログイン、HTTP と authz の型の変換）
 └── third_party/lean-sample # 第1回のリポジトリ（git サブモジュール）
 ```
 
@@ -350,7 +350,7 @@ Build completed successfully (14 jobs).
 `go-lean verify` は証明をビルドするだけでなく、証明が `sorry` や独自の公理に頼っていないことも検査します。
 第1回で自作した `#assert_trusted` に相当する検査が、最初から用意されています。
 
-## Gin の API
+## HTTP の API
 
 `server/` は普通の Go です。やっていることは3つだけです。
 
@@ -358,27 +358,10 @@ Build completed successfully (14 jobs).
 2. **変換**: パスパラメータや JSON を `authz.Request` にし、`authz.Response` を HTTP のレスポンスにする
 3. **呼び出し**: `store.Do(user, req)` を呼ぶ
 
-```go:server/server.go（抜粋）
-func New(st *store.Store, accounts []Account) *gin.Engine {
-	s := &Server{store: st, accounts: accounts, sessions: sessions{tokens: map[string]authz.User{}}}
-	r := gin.New()
-	r.Use(gin.Recovery())
-	r.POST("/login", s.login)
-	api := r.Group("/", s.requireLogin)
-	api.GET("/docs/:id", s.getDoc)
-	api.GET("/me/docs", s.listMyDocs)
-	api.PUT("/docs/:id", s.updateDoc)
-	return r
-}
+たとえば `GET /docs/:id` のハンドラは、ID を読んで `store.Do` を呼び、結果を返すだけです。
 
-// getDoc は GET /docs/:id
-func (s *Server) getDoc(c *gin.Context) {
-	id, ok := docID(c)
-	if !ok {
-		return
-	}
-	render(c, s.store.Do(currentUser(c), authz.NewRequestGetDoc(authz.GetDoc{ID: id})))
-}
+```go:server/server.go（抜粋）
+render(c, s.store.Do(currentUser(c), authz.NewRequestGetDoc(authz.GetDoc{ID: id})))
 ```
 
 ここで大事なのは、**HTTP 層が DB に直接触れない** ことです。
@@ -556,7 +539,7 @@ error: build failed
 
 ## まとめ
 
-- 認可の判断をする部分だけを go-lean のサブセットで書き、Gin の API から呼び出した
+- 認可の判断をする部分だけを go-lean のサブセットで書き、HTTP の API から呼び出した
 - go-lean で Go を Lean に **自動変換** し、第1回の仕様（の一般形）を満たすことを証明した
 - エンドポイントを追加して IDOR を作り込んだ PR と、mass assignment を作り込んだ PR は、**Go のテストは通るが、Lean の証明で落ちた**
 - 仕様を守るセキュリティ改善の PR は、証明を変えずに通った
