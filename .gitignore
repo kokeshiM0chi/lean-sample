@@ -8,6 +8,7 @@ node_modules
 !/public/go-lean-vs-anneal.md
 !/public/lean-spec-vs-go-java.md
 !/public/lean-meta-lhl.md
+!/public/pbt-vs-formal-verification.md
 
 # 作業用のクローン
 /lean-sample/
