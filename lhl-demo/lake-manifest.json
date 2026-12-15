@@ -1,0 +1,16 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"url": "https://github.com/facebookresearch/leanified-hoare-logic",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "6c0c255fe849e9b4255942679578d6bd95608e1d",
+   "name": "LHL",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "6c0c255fe849e9b4255942679578d6bd95608e1d",
+   "inherited": false,
+   "configFile": "lakefile.toml"}],
+ "name": "«lhl-demo»",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}
