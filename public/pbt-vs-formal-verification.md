@@ -7,11 +7,13 @@ tags:
   - プロパティベーステスト
   - テスト
 private: false
-updated_at: ''
-id: null
+updated_at: '2026-12-15T17:55:35+09:00'
+id: cd740986124ab15e0842
 organization_url_name: null
 slide: false
 ignorePublish: false
+posting_campaign_uuid: null
+agreed_posting_campaign_term: false
 ---
 
 :::note info
