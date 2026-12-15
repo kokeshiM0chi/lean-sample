@@ -1,6 +1,7 @@
 import Lean
 import SpecDemo.Tax.Proof
 import SpecDemo.Auth.Proof
+import SpecDemo.Sum.Proof
 
 /-!
 # 監査: 証明が「ズル」をしていないか
@@ -22,3 +23,4 @@ elab "#assert_trusted " id:ident : command => do
 
 #assert_trusted SpecDemo.Tax.taxIncluded_spec
 #assert_trusted SpecDemo.Auth.handle_spec
+#assert_trusted SpecDemo.Sum.sumFast_spec

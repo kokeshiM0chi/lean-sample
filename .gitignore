@@ -9,6 +9,7 @@ node_modules
 !/public/lean-spec-vs-go-java.md
 !/public/lean-meta-lhl.md
 !/public/pbt-vs-formal-verification.md
+!/public/rust-test-vs-lean-proof.md
 
 # 作業用のクローン
 /lean-sample/
