@@ -1,5 +1,7 @@
 ---
-title: Meta の code-proof と Leanified Hoare Logic ― Lean で「普通のコード」の正しさを確かめ、ソフトウェア開発を強化する
+title: >-
+  Meta の code-proof と Leanified Hoare Logic ― Lean
+  で「普通のコード」の正しさを確かめ、ソフトウェア開発を強化する
 tags:
   - lean
   - lean4
@@ -7,11 +9,13 @@ tags:
   - ホーア論理
   - AIエージェント
 private: false
-updated_at: ''
-id: null
+updated_at: '2026-12-15T10:53:15+09:00'
+id: bd72e216f2b127e2b868
 organization_url_name: null
 slide: false
 ignorePublish: false
+posting_campaign_uuid: null
+agreed_posting_campaign_term: false
 ---
 
 :::note info
