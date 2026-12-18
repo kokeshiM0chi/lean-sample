@@ -17,8 +17,18 @@ agreed_posting_campaign_term: false
 ---
 
 :::note info
-この記事は、連載「Lean で仕様違反を検出する」の関連記事です。
-[おまけ4：Rust の例示テストと Lean の証明は何が違うのか](https://qiita.com/kokeshiM0chi/items/03e369530a19f241b307) の「和の公式の分割バグ」も題材に使います。
+**連載「Lean で仕様違反を検出する」の関連記事です**
+
+1. [仕様を破る PR を Lean 4 で落とす ― 税込価格の計算と API 認可（IDOR）の例](https://qiita.com/kokeshiM0chi/items/31b6ab313e5b738b24d1)
+2. [Go の API を go-lean で Lean に変換し、認可の仕様違反を PR で落とす](https://qiita.com/kokeshiM0chi/items/6ae9bc92a1a4cc7c30f5)
+- [おまけ：go-lean と Google Anneal の違い ― 「変換が正しいか」をどこまで保証するか](https://qiita.com/kokeshiM0chi/items/97f95189112358bda070)
+- [おまけ2：なぜ Lean は仕様書代わりになり、Go・Java・Rust のコードはならないのか](https://qiita.com/kokeshiM0chi/items/da035a2c4d20816e71bc)
+- [おまけ3：プロパティベーステストと形式検証は何が違うのか](https://qiita.com/kokeshiM0chi/items/cd740986124ab15e0842)
+- [おまけ4：Rust の例示テストと Lean の証明は何が違うのか](https://qiita.com/kokeshiM0chi/items/03e369530a19f241b307)
+- [関連：Meta の code-proof と Leanified Hoare Logic ― Lean で「普通のコード」の正しさを確かめ、ソフトウェア開発を強化する](https://qiita.com/kokeshiM0chi/items/bd72e216f2b127e2b868)
+- **関連：Lean は反例の「存在」を検知し、Z3 が「具体的に」探す ― オイラーの素数生成式と和の公式で試す（この記事）**
+
+おまけ4 の「和の公式の分割バグ」も題材に使います。
 :::
 
 ## はじめに
@@ -49,7 +59,52 @@ flowchart LR
 1. **オイラーの素数生成式** `n² + n + 41`: 0〜39 ではすべて素数なのに、40 で素数でなくなる有名な式
 2. **和の公式の分割バグ** `n*n/2 + n/2`: おまけ4 で扱った、奇数の n で 1 ずれるバグ
 
+Z3 を初めて使う人向けに、次の節で Z3 の基本も説明します。
 サンプルコードは [lean-sample/lean-z3-demo](https://github.com/kokeshiM0chi/lean-sample/tree/main/lean-z3-demo) にあります。
+
+## Z3 とは
+
+Z3 は、Microsoft Research が開発している **SMT ソルバー** です。
+SMT ソルバーは、「x + y = 10 かつ x > y」のような **条件（制約）** を渡すと、
+
+- 条件をすべて満たす値が **ある**（`sat`）か、**ない**（`unsat`）かを答え
+- ある場合は、満たす値の例（**モデル**）を 1 つ返す
+
+道具です。Python からは `pip install z3-solver` で入る `z3` モジュールで使えます。
+
+```python
+from z3 import Int, Solver
+
+x, y = Int("x"), Int("y")
+s = Solver()
+s.add(x + y == 10, x > y, y > 0)   # 条件を足す
+print(s.check())                    # 解があるか
+print(s.model())                    # 解の例
+
+s.add(y > 5)                        # 条件を足す
+print(s.check())
+```
+
+```console
+sat
+[y = 1, x = 9]
+unsat
+```
+
+最初の 3 つの条件には解があるので `sat` で、例として `x = 9, y = 1` が返ります。
+`y > 5` を足すと、`x > y` と `x + y = 10` を同時に満たせなくなるので `unsat` になります。
+
+この記事で使うのは、次の 4 つだけです。
+
+| 書き方 | 意味 |
+| --- | --- |
+| `Int("x")`、`BitVec("n", 16)` | 変数を作る（整数、16 ビットの数） |
+| `s.add(条件)` | 条件を足す |
+| `s.check()` | 解があるかを調べる。`sat`（ある）か `unsat`（ない） |
+| `s.model()` | `sat` のとき、解の例を取り出す |
+
+**反例を探す** ときは、「主張が成り立たない」ことを条件として渡します。`sat` なら、返ってきたモデルが反例です。
+**反例を全部並べる（列挙する）** ときは、見つけた反例を「それ以外」という条件で除いて、もう一度 `check()` します。`unsat` になったら、範囲内の反例はすべて見つけたことになります。
 
 ## 題材 1: オイラーの素数生成式
 
