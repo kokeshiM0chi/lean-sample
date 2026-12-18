@@ -12,7 +12,7 @@
 import argparse
 from pathlib import Path
 
-from z3 import BitVec, BitVecVal, Int, Solver, UDiv, ULE, URem, ZeroExt, sat
+from z3 import BitVec, BitVecVal, Int, Solver, UDiv, ULE, ZeroExt, sat
 
 LEAN_FILE = Path(__file__).resolve().parent.parent / "LeanZ3Demo" / "SumSplitCounterexamples.lean"
 

@@ -106,66 +106,6 @@ unsat
 **反例を探す** ときは、「主張が成り立たない」ことを条件として渡します。`sat` なら、返ってきたモデルが反例です。
 **反例を全部並べる（列挙する）** ときは、見つけた反例を「それ以外」という条件で除いて、もう一度 `check()` します。`unsat` になったら、範囲内の反例はすべて見つけたことになります。
 
-### Python から Z3 を呼び出す仕組み
-
-Z3 本体は Python のモジュールではなく、**C++ で書かれたソルバー** です。
-Microsoft Research で開発され、オープンソース（MIT ライセンス）として [GitHub の Z3Prover/z3](https://github.com/Z3Prover/z3) で公開されています。
-Python の `z3` モジュールは、その本体を Python から呼び出すための **窓口（バインディング）** で、Z3 のプロジェクトが公式に配布しています。
-
-| もの | 中身 | 入れ方の例 |
-| --- | --- | --- |
-| Z3 本体 | C++ をコンパイルしたライブラリ `libz3.dylib`（Linux は `libz3.so`、Windows は `libz3.dll`） | `pip install z3-solver` なら Python のモジュールに同梱される。`brew install z3` でも入る |
-| `z3` モジュール | Python のファイルだけ（`z3.py`、`z3core.py` など） | 同上 |
-
-`from z3 import ...` から本体までは、次のようにつながっています。
-
-```mermaid
-flowchart LR
-    A["euler.py<br/>from z3 import Solver, BitVec, ..."] --> B["z3 モジュール（Python）<br/>z3.py: Solver などのクラス"]
-    B --> C["z3core.py<br/>ctypes で libz3 を読み込み、<br/>C の関数を Python から呼べるようにする"]
-    C --> D["libz3（C++ の Z3 本体）<br/>実際に解く"]
-```
-
-- `import z3` すると、`z3core.py` が `ctypes`（Python 標準の、C のライブラリを呼ぶ仕組み）で `libz3` を探して読み込みます
-- `s = Solver()` の `s` は、`z3` モジュールの **`Solver` クラスのインスタンス** です。作られるときに、Z3 本体の関数 `Z3_mk_solver` を呼んで、本体側にソルバーを 1 つ作ります。`s` は、その本体側のソルバーへの参照を持っています
-- `s.add(...)` は本体の `Z3_solver_assert`、`s.check()` は `Z3_solver_check_assumptions`、`s.model()` は `Z3_solver_get_model` を呼びます。**実際に解いているのは `s.check()` を呼んだときの Z3 本体** です
-- `x > 3` や `wide(a) * wide(b) == ...` は、Python の比較や掛け算に見えますが、`z3` モジュールが演算子を置き換えていて、その場では計算せず **条件を表すオブジェクト**（`BoolRef`）を作るだけです
-
-実際に確かめると、次のようになります。
-
-```python
-import z3
-from z3 import Int, Solver
-
-print("z3 モジュール:", z3.__file__)
-print("Z3 のバージョン:", z3.get_version_string())
-
-s = Solver()
-print("type(s):", type(s))
-print("s.solver:", type(s.solver).__name__)
-
-x = Int("x")
-cond = x > 3
-print("type(x > 3):", type(cond))
-s.add(cond)
-print("s.check():", s.check())
-```
-
-```console
-z3 モジュール: /opt/homebrew/lib/python3.14/site-packages/z3/__init__.py
-Z3 のバージョン: 4.15.4
-type(s): <class 'z3.z3.Solver'>
-s.solver: SolverObj
-type(x > 3): <class 'z3.z3.BoolRef'>
-s.check(): sat
-```
-
-`s` は `z3.z3.Solver` クラスのインスタンスで、`s.solver` が本体側のソルバーへの参照（`SolverObj`）です。
-`x > 3` は `True` / `False` ではなく、条件を表す `BoolRef` になっています。
-
-この記事のスクリプトでも、Z3 を使っているのは **反例を探す関数の中だけ** です（`euler.py` と `sum_split.py` の `enumerate_counterexamples`、`sum_split.py` の `omega_constraints_only`）。
-Lean のファイルを書き出す `write_lean` や、主張を書き直す `fix_claim` は、Z3 が返した数（Python の普通の `int`）を文字列にしているだけで、Z3 は呼んでいません。
-
 ## 題材 1: オイラーの素数生成式
 
 `n² + n + 41` を n = 0 から順に計算すると、素数が続きます。
@@ -236,9 +176,25 @@ Z3 には、「素数でない」を **「2 以上の 2 つの数の積で書け
 `n² + n + 41 = a × b`（2 ≤ a ≤ b）を満たす n、a、b を探させるわけです。
 
 ```python:z3/euler.py
+import argparse
+import math
+import re
+from pathlib import Path
+
+from z3 import BitVec, BitVecVal, Solver, ULE, ZeroExt, sat
+
+LEAN_FILE = Path(__file__).resolve().parent.parent / "LeanZ3Demo" / "EulerCounterexamples.lean"
+CLAIM_FILE = Path(__file__).resolve().parent.parent / "LeanZ3Demo" / "EulerClaim.lean"
+
+
 def enumerate_counterexamples(max_n: int) -> list[tuple[int, int]]:
     """n² + n + 41 = a × b（2 ≤ a ≤ b）となる n を、n の小さい順にすべて返す。"""
+    # 整数（Int）の掛け算を含む制約は、「もう反例がない」ことを Z3 が示すのが難しい。
+    # そこで 16 ビットのビットベクタで表し、32 ビットに広げてから掛け算する（オーバーフローしない）。
+    # ビットベクタの問題は SAT 問題に変換されるので、Z3 は必ず答えを出せる。
     W = 16
+    assert max_n * max_n + max_n + 41 < 2**W, "max_n が大きすぎる"
+    assert max_n >= 13, "max_n は 13 以上にする（euler n < (max_n + 2)² のため）"
     n, a, b = BitVec("n", W), BitVec("a", W), BitVec("b", W)
 
     def wide(x):
@@ -294,18 +250,21 @@ Lean が「どこかにある」とだけ言っていた反例が、**具体的�
 
 <details><summary>スクリプトが Lean のファイルを書き出すコード（write_lean の全文）</summary>
 
-`main` は、Z3 で反例を列挙したあと、その結果を `write_lean` に渡しています。
-
-```python:z3/euler.py（main の該当部分）
-    found = enumerate_counterexamples(args.max)   # Z3 で反例を列挙する
-    ...
-    write_lean(found, args.max)                   # その結果を Lean のファイルに書き出す
-    print(f"Lean のファイルを書き出しました: {LEAN_FILE.relative_to(Path.cwd())}")
-```
-
+`main` が Z3 で反例を列挙し（`enumerate_counterexamples`）、その結果を `write_lean` に渡します。
 `write_lean` は、Z3 の見つけた値を f 文字列に埋め込んで、Lean のコードを 1 行ずつ `lines` に積み、最後にファイルへ保存します。
 
 ```python:z3/euler.py
+import argparse
+import math
+import re
+from pathlib import Path
+
+from z3 import BitVec, BitVecVal, Solver, ULE, ZeroExt, sat
+
+LEAN_FILE = Path(__file__).resolve().parent.parent / "LeanZ3Demo" / "EulerCounterexamples.lean"
+CLAIM_FILE = Path(__file__).resolve().parent.parent / "LeanZ3Demo" / "EulerClaim.lean"
+
+
 def write_lean(found: list[tuple[int, int]], max_n: int) -> None:
     names = [f"counterexample_{nv}" for nv, _ in found]
     ns = ", ".join(str(nv) for nv, _ in found)
@@ -346,6 +305,24 @@ def write_lean(found: list[tuple[int, int]], max_n: int) -> None:
         "",
     ]
     LEAN_FILE.write_text("\n".join(lines))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--max", type=int, default=100, help="調べる n の上限")
+    parser.add_argument("--fix-claim", action="store_true",
+                        help="EulerClaim.lean の主張の範囲を、最小の反例の手前に書き直す")
+    args = parser.parse_args()
+
+    found = enumerate_counterexamples(args.max)
+    print(f"n ≤ {args.max} で n² + n + 41 が素数にならない n: {len(found)} 個")
+    for nv, av in found:
+        p = nv * nv + nv + 41
+        print(f"  n = {nv:3d}: {p:5d} = {av} × {p // av}")
+    write_lean(found, args.max)
+    print(f"Lean のファイルを書き出しました: {LEAN_FILE.relative_to(Path.cwd())}")
+    if args.fix_claim and found:
+        fix_claim(found[0][0])
 ```
 
 作っている定理は 3 種類です。
@@ -490,6 +467,17 @@ Build completed successfully.
 手で書き直しても同じです。
 
 ```python:z3/euler.py
+import argparse
+import math
+import re
+from pathlib import Path
+
+from z3 import BitVec, BitVecVal, Solver, ULE, ZeroExt, sat
+
+LEAN_FILE = Path(__file__).resolve().parent.parent / "LeanZ3Demo" / "EulerCounterexamples.lean"
+CLAIM_FILE = Path(__file__).resolve().parent.parent / "LeanZ3Demo" / "EulerClaim.lean"
+
+
 def fix_claim(first: int) -> None:
     """EulerClaim.lean の主張の範囲を、最小の反例 first の手前（n < first）に書き直す。"""
     assert first > 0
@@ -619,14 +607,27 @@ where
 まず、`omega` の条件を **そのまま** Z3 に渡してみます。
 
 ```python:z3/sum_split.py
-a, b, c, d, e = Int("a"), Int("b"), Int("c"), Int("d"), Int("e")
-s = Solver()
-# omega が出した条件（where 以下の意味は使わない）
-s.add(e >= 0, d >= 0)
-s.add(-1 <= 2 * c - e, 2 * c - e <= 0)
-s.add(-1 <= 2 * b - d, 2 * b - d <= 0)
-s.add(a >= 0)
-s.add(a - b - c >= 1)
+import argparse
+from pathlib import Path
+
+from z3 import BitVec, BitVecVal, Int, Solver, UDiv, ULE, ZeroExt, sat
+
+LEAN_FILE = Path(__file__).resolve().parent.parent / "LeanZ3Demo" / "SumSplitCounterexamples.lean"
+
+
+def omega_constraints_only():
+    """omega の出力をそのまま Z3 に渡す（a, b, c, d, e は独立した整数）。"""
+    a, b, c, d, e = Int("a"), Int("b"), Int("c"), Int("d"), Int("e")
+    s = Solver()
+    # omega が出した条件（where 以下の意味は使わない）
+    s.add(e >= 0, d >= 0)
+    s.add(-1 <= 2 * c - e, 2 * c - e <= 0)
+    s.add(-1 <= 2 * b - d, 2 * b - d <= 0)
+    s.add(a >= 0)
+    s.add(a - b - c >= 1)
+    assert s.check() == sat
+    m = s.model()
+    return {v: m[x].as_long() for v, x in zip("abcde", (a, b, c, d, e))}
 ```
 
 Z3 は `{a: 1, b: 0, c: 0, d: 0, e: 0}`、つまり `n = 0` で `sumTo n = 1` という解を返します。
@@ -637,17 +638,35 @@ omega の条件には「`a` は `sumTo n` である」「`d` は `n * n` であ�
 `sumTo` は再帰の定義なのでそのままでは Z3 に渡しにくいのですが、**Lean で証明済みのガウスの公式** `2 × sumTo n = n(n+1)` を使えば、閉じた式で書けます。
 
 ```python:z3/sum_split.py
-sum_to = UDiv(wide(n) * (wide(n) + 1), two)  # Lean で証明したガウスの公式 2 * sumTo n = n * (n + 1)
-sum_split = UDiv(wide(n) * wide(n), two) + UDiv(wide(n), two)
+import argparse
+from pathlib import Path
 
-s = Solver()
-s.add(ULE(n, max_n))
-s.add(sum_split != sum_to)
-found = []
-while s.check() == sat:
-    nv = s.model()[n].as_long()
-    found.append(nv)
-    s.add(n != nv)  # 見つけた n を除いて、次の反例を探す
+from z3 import BitVec, BitVecVal, Int, Solver, UDiv, ULE, ZeroExt, sat
+
+LEAN_FILE = Path(__file__).resolve().parent.parent / "LeanZ3Demo" / "SumSplitCounterexamples.lean"
+
+
+def enumerate_counterexamples(max_n: int) -> list[int]:
+    """本当の関係を足して、sumSplit n ≠ sumTo n となる n をすべて返す。"""
+    W = 32
+    n = BitVec("n", W)
+
+    def wide(x):
+        return ZeroExt(W, x)  # 64 ビットに広げて掛け算する（オーバーフローしない）
+
+    two = BitVecVal(2, 2 * W)
+    sum_to = UDiv(wide(n) * (wide(n) + 1), two)  # Lean で証明したガウスの公式 2 * sumTo n = n * (n + 1)
+    sum_split = UDiv(wide(n) * wide(n), two) + UDiv(wide(n), two)
+
+    s = Solver()
+    s.add(ULE(n, max_n))
+    s.add(sum_split != sum_to)
+    found = []
+    while s.check() == sat:
+        nv = s.model()[n].as_long()
+        found.append(nv)
+        s.add(n != nv)
+    return sorted(found)
 ```
 
 ```console
@@ -668,10 +687,18 @@ $ python3 z3/sum_split.py
 
 <details><summary>スクリプトが Lean のファイルを書き出すコード（write_lean の全文）</summary>
 
-`main` は、Z3 で反例を列挙したあと（`found = enumerate_counterexamples(args.max)`）、その結果を `write_lean(found, args.max)` に渡しています。
+`main` が Z3 で反例を列挙し（`enumerate_counterexamples`）、その結果を `write_lean` に渡します。
 題材 1 と同じく、Z3 が見つけた n を f 文字列に埋め込んで、定理を 1 つずつ作ります。こちらは約数のような証拠は要らないので、反例ごとの定理は 1 行です。
 
 ```python:z3/sum_split.py
+import argparse
+from pathlib import Path
+
+from z3 import BitVec, BitVecVal, Int, Solver, UDiv, ULE, ZeroExt, sat
+
+LEAN_FILE = Path(__file__).resolve().parent.parent / "LeanZ3Demo" / "SumSplitCounterexamples.lean"
+
+
 def write_lean(found: list[int], max_n: int) -> None:
     ns = ", ".join(map(str, found))
     lines = [
@@ -704,6 +731,27 @@ def write_lean(found: list[int], max_n: int) -> None:
         "",
     ]
     LEAN_FILE.write_text("\n".join(lines))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--max", type=int, default=30, help="調べる n の上限")
+    args = parser.parse_args()
+
+    print("1. omega の条件だけで解いた解（n * n を独立した変数として扱う）:")
+    m = omega_constraints_only()
+    print(f"   {m}")
+    n = m["e"]
+    print(f"   e = n = {n} のとき、本当は d = n * n = {n * n}、a = sumTo n = {n * (n + 1) // 2}")
+    print(f"   → この解は{'本物の反例' if (m['d'] == n * n and m['a'] == n * (n + 1) // 2) else '偽物（本当の関係を満たさない）'}")
+
+    found = enumerate_counterexamples(args.max)
+    print(f"2. 本当の関係を足して解いた反例（n ≤ {args.max}）: {len(found)} 個")
+    print(f"   n = {found}")
+    print(f"   すべて奇数か: {all(v % 2 == 1 for v in found)}")
+
+    write_lean(found, args.max)
+    print(f"3. Lean のファイルを書き出しました: {LEAN_FILE.relative_to(Path.cwd())}")
 ```
 
 </details>
