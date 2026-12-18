@@ -227,7 +227,168 @@ Lean が「どこかにある」とだけ言っていた反例が、**具体的�
 最小の反例は n = 40 で、`40² + 40 + 41 = 1681 = 41²` です。Z3 は反例だけでなく、**素数でない証拠（約数）** も一緒に返しています。
 0.8 秒ほどで終わります。
 
-最後の 2 行は、Z3 の結果を Lean に戻す処理です。次の 4 と 5 で説明します。
+出力の最後の 2 行は、Z3 の結果を Lean に戻す処理です。
+
+- **「Lean のファイルを書き出しました」**: スクリプトの `write_lean` 関数が、Z3 の見つけた反例（n と約数）を **Lean の定理の文字列** にして、`LeanZ3Demo/EulerCounterexamples.lean` に保存したことを表します。Lean のファイルはただのテキストなので、Python で文字列を組み立てて保存できます。中身は 5 で Lean が確かめます
+- **「主張の範囲を書き直しました」**: `--fix-claim` を付けたときの処理です。4 で説明します
+
+<details><summary>スクリプトが Lean のファイルを書き出すコード（write_lean の全文）</summary>
+
+`main` は、Z3 で反例を列挙したあと、その結果を `write_lean` に渡しています。
+
+```python:z3/euler.py（main の該当部分）
+    found = enumerate_counterexamples(args.max)   # Z3 で反例を列挙する
+    ...
+    write_lean(found, args.max)                   # その結果を Lean のファイルに書き出す
+    print(f"Lean のファイルを書き出しました: {LEAN_FILE.relative_to(Path.cwd())}")
+```
+
+`write_lean` は、Z3 の見つけた値を f 文字列に埋め込んで、Lean のコードを 1 行ずつ `lines` に積み、最後にファイルへ保存します。
+
+```python:z3/euler.py
+def write_lean(found: list[tuple[int, int]], max_n: int) -> None:
+    names = [f"counterexample_{nv}" for nv, _ in found]
+    ns = ", ".join(str(nv) for nv, _ in found)
+    lines = [
+        "import LeanZ3Demo.Euler",
+        "",
+        "/-!",
+        "# Z3 が見つけた反例（z3/euler.py が自動生成）",
+        "",
+        f"n ≤ {max_n} で、`euler n` が素数にならない n を Z3 が列挙した結果です。",
+        "Z3 の答えは信用せず、ここで Lean が 1 つずつ検査します。",
+        "-/",
+        "namespace LeanZ3Demo.Euler",
+        "",
+    ]
+    for (nv, av), name in zip(found, names):
+        p = nv * nv + nv + 41
+        lines += [
+            f"/-- n = {nv}: euler {nv} = {p} = {av} × {p // av} -/",
+            f"theorem {name} : ¬ IsPrime (euler {nv}) :=",
+            f"  not_prime_of_dvd {av} (by decide) (by decide) (by decide)",
+            "",
+        ]
+    lines += [
+        "/-- 反例が 1 つあれば、「どんな n でも素数」という主張は偽 -/",
+        f"theorem euler_claim_false : ¬ EulerClaim :=",
+        f"  fun h => {names[0]} (h {found[0][0]})",
+        "",
+        f"/-- Z3 の列挙に漏れがない: n ≤ {max_n} で、反例として挙がらなかった n はすべて素数 -/",
+        f"theorem no_other_counterexample :",
+        f"    ∀ n, n ≤ {max_n} → n ∉ [{ns}] → IsPrime (euler n) := by",
+        "  intro n hn hnot",
+        f"  apply isPrimeUpTo_sound (b := {max_n + 1})  -- euler n < ({max_n + 2})²",
+        "  revert n",
+        "  decide +kernel",
+        "",
+        "end LeanZ3Demo.Euler",
+        "",
+    ]
+    LEAN_FILE.write_text("\n".join(lines))
+```
+
+作っている定理は 3 種類です。
+
+1. **反例ごとの定理**（`for` の中）: Z3 が見つけた `(n, 約数)` の組ごとに 1 つ
+2. **`euler_claim_false`**: 最初の反例を使って、「どんな n でも素数」は偽
+3. **`no_other_counterexample`**: Z3 が挙げなかった n はすべて素数（列挙に漏れがない）
+
+例えば Z3 が `(n, 約数) = (40, 41)` を見つけると、1 は次のように展開されます。
+
+| Z3 の結果 | f 文字列 | できる Lean のコード |
+| --- | --- | --- |
+| `n = 40` | `theorem {name} : ¬ IsPrime (euler {nv}) :=` | `theorem counterexample_40 : ¬ IsPrime (euler 40) :=` |
+| 約数 `41` | `  not_prime_of_dvd {av} (by decide) …` | `  not_prime_of_dvd 41 (by decide) …` |
+| 反例の n の一覧 | `n ∉ [{ns}]` | `n ∉ [40, 41, 44, 49, …, 96]` |
+
+</details>
+
+<details><summary>書き出された LeanZ3Demo/EulerCounterexamples.lean（全文）</summary>
+
+```lean:LeanZ3Demo/EulerCounterexamples.lean
+import LeanZ3Demo.Euler
+
+/-!
+# Z3 が見つけた反例（z3/euler.py が自動生成）
+
+n ≤ 100 で、`euler n` が素数にならない n を Z3 が列挙した結果です。
+Z3 の答えは信用せず、ここで Lean が 1 つずつ検査します。
+-/
+namespace LeanZ3Demo.Euler
+
+/-- n = 40: euler 40 = 1681 = 41 × 41 -/
+theorem counterexample_40 : ¬ IsPrime (euler 40) :=
+  not_prime_of_dvd 41 (by decide) (by decide) (by decide)
+
+/-- n = 41: euler 41 = 1763 = 41 × 43 -/
+theorem counterexample_41 : ¬ IsPrime (euler 41) :=
+  not_prime_of_dvd 41 (by decide) (by decide) (by decide)
+
+/-- n = 44: euler 44 = 2021 = 43 × 47 -/
+theorem counterexample_44 : ¬ IsPrime (euler 44) :=
+  not_prime_of_dvd 43 (by decide) (by decide) (by decide)
+
+/-- n = 49: euler 49 = 2491 = 47 × 53 -/
+theorem counterexample_49 : ¬ IsPrime (euler 49) :=
+  not_prime_of_dvd 47 (by decide) (by decide) (by decide)
+
+/-- n = 56: euler 56 = 3233 = 53 × 61 -/
+theorem counterexample_56 : ¬ IsPrime (euler 56) :=
+  not_prime_of_dvd 53 (by decide) (by decide) (by decide)
+
+/-- n = 65: euler 65 = 4331 = 61 × 71 -/
+theorem counterexample_65 : ¬ IsPrime (euler 65) :=
+  not_prime_of_dvd 61 (by decide) (by decide) (by decide)
+
+/-- n = 76: euler 76 = 5893 = 71 × 83 -/
+theorem counterexample_76 : ¬ IsPrime (euler 76) :=
+  not_prime_of_dvd 71 (by decide) (by decide) (by decide)
+
+/-- n = 81: euler 81 = 6683 = 41 × 163 -/
+theorem counterexample_81 : ¬ IsPrime (euler 81) :=
+  not_prime_of_dvd 41 (by decide) (by decide) (by decide)
+
+/-- n = 82: euler 82 = 6847 = 41 × 167 -/
+theorem counterexample_82 : ¬ IsPrime (euler 82) :=
+  not_prime_of_dvd 41 (by decide) (by decide) (by decide)
+
+/-- n = 84: euler 84 = 7181 = 43 × 167 -/
+theorem counterexample_84 : ¬ IsPrime (euler 84) :=
+  not_prime_of_dvd 43 (by decide) (by decide) (by decide)
+
+/-- n = 87: euler 87 = 7697 = 43 × 179 -/
+theorem counterexample_87 : ¬ IsPrime (euler 87) :=
+  not_prime_of_dvd 43 (by decide) (by decide) (by decide)
+
+/-- n = 89: euler 89 = 8051 = 83 × 97 -/
+theorem counterexample_89 : ¬ IsPrime (euler 89) :=
+  not_prime_of_dvd 83 (by decide) (by decide) (by decide)
+
+/-- n = 91: euler 91 = 8413 = 47 × 179 -/
+theorem counterexample_91 : ¬ IsPrime (euler 91) :=
+  not_prime_of_dvd 47 (by decide) (by decide) (by decide)
+
+/-- n = 96: euler 96 = 9353 = 47 × 199 -/
+theorem counterexample_96 : ¬ IsPrime (euler 96) :=
+  not_prime_of_dvd 47 (by decide) (by decide) (by decide)
+
+/-- 反例が 1 つあれば、「どんな n でも素数」という主張は偽 -/
+theorem euler_claim_false : ¬ EulerClaim :=
+  fun h => counterexample_40 (h 40)
+
+/-- Z3 の列挙に漏れがない: n ≤ 100 で、反例として挙がらなかった n はすべて素数 -/
+theorem no_other_counterexample :
+    ∀ n, n ≤ 100 → n ∉ [40, 41, 44, 49, 56, 65, 76, 81, 82, 84, 87, 89, 91, 96] → IsPrime (euler n) := by
+  intro n hn hnot
+  apply isPrimeUpTo_sound (b := 101)  -- euler n < (102)²
+  revert n
+  decide +kernel
+
+end LeanZ3Demo.Euler
+```
+
+</details>
 
 :::note warn
 **数をビットベクタで表している理由**
@@ -296,7 +457,7 @@ def fix_claim(first: int) -> None:
 
 4 で範囲を書き直せたのは、Z3 が「最小の反例は 40」と答えたからです。しかし、Z3 の答えは、そのままでは Z3 を信用するしかありません。
 そこで、Z3 が見つけた反例そのものも Lean の定理にして、Lean に確かめさせます。
-スクリプトは、反例ごとの定理を `EulerCounterexamples.lean` に書き出しています（3 の出力の「Lean のファイルを書き出しました」）。
+3 でスクリプトが書き出した `EulerCounterexamples.lean` の要点は次のとおりです（全文は 3 の折りたたみにあります）。
 
 ```lean:LeanZ3Demo/EulerCounterexamples.lean（スクリプトが生成）
 /-- n = 40: euler 40 = 1681 = 41 × 41 -/
@@ -321,61 +482,6 @@ theorem no_other_counterexample :
 - `counterexample_40` は、Z3 が見つけた約数 41 を **証拠** に使って、「n = 40 は本当に素数でない」を示します。`not_prime_of_dvd 41` は「41 で割り切れるなら素数ではない」という補題で、Lean は `2 ≤ 41`、`41 < 1681`、`1681 % 41 = 0` を計算で確かめるだけです。**約数を見つけるのは難しいが、確かめるのは簡単** なので、探すのを Z3 に、確かめるのを Lean に任せています
 - `euler_claim_false` は、「どんな n でも素数」（`EulerClaim`、すべての自然数についての主張）が偽であることを、反例 n = 40 で示します。2 のエラーは「範囲内のどこかで計算が通らない」でしたが、これで **「n = 40 で本当に素数でない」と確定** します
 - `no_other_counterexample` は、Z3 が挙げなかった n がすべて本当に素数であること、つまり **Z3 の列挙に漏れがない** ことを確かめます
-
-<details><summary>Python が Lean のファイルを書き出す仕組み（確認用）</summary>
-
-Lean のファイルはただのテキストなので、Python で文字列として組み立てて保存できます。
-スクリプトの `write_lean` 関数が、Z3 の見つけた値を f 文字列に埋め込んで、定理を 1 つずつ作っています（コメントなど一部を省いています）。
-
-```python:z3/euler.py
-def write_lean(found: list[tuple[int, int]], max_n: int) -> None:
-    names = [f"counterexample_{nv}" for nv, _ in found]
-    ns = ", ".join(str(nv) for nv, _ in found)
-    lines = ["import LeanZ3Demo.Euler", "", "namespace LeanZ3Demo.Euler", ""]
-
-    # (1) Z3 が見つけた (n, 約数) の組ごとに、「n は反例」という定理を 1 つ作る
-    for (nv, av), name in zip(found, names):
-        p = nv * nv + nv + 41
-        lines += [
-            f"/-- n = {nv}: euler {nv} = {p} = {av} × {p // av} -/",
-            f"theorem {name} : ¬ IsPrime (euler {nv}) :=",
-            f"  not_prime_of_dvd {av} (by decide) (by decide) (by decide)",
-            "",
-        ]
-
-    # (2) 最初の反例を使って、「どんな n でも素数」は偽、という定理を作る
-    lines += [
-        "theorem euler_claim_false : ¬ EulerClaim :=",
-        f"  fun h => {names[0]} (h {found[0][0]})",
-        "",
-    ]
-
-    # (3) Z3 が挙げなかった n はすべて素数（列挙に漏れがない）、という定理を作る
-    lines += [
-        "theorem no_other_counterexample :",
-        f"    ∀ n, n ≤ {max_n} → n ∉ [{ns}] → IsPrime (euler n) := by",
-        "  intro n hn hnot",
-        f"  apply isPrimeUpTo_sound (b := {max_n + 1})",
-        "  revert n",
-        "  decide +kernel",
-        "",
-        "end LeanZ3Demo.Euler",
-    ]
-    LEAN_FILE.write_text("\n".join(lines))  # 文字列をファイルに保存する
-```
-
-例えば Z3 が `(n, 約数) = (40, 41)` を見つけると、(1) は次のように展開されます。
-
-| Z3 の結果 | f 文字列 | できる Lean のコード |
-| --- | --- | --- |
-| `n = 40` | `theorem {name} : ¬ IsPrime (euler {nv}) :=` | `theorem counterexample_40 : ¬ IsPrime (euler 40) :=` |
-| 約数 `41` | `  not_prime_of_dvd {av} (by decide) …` | `  not_prime_of_dvd 41 (by decide) …` |
-| 反例の n の一覧 | `n ∉ [{ns}]` | `n ∉ [40, 41, 44, 49, …, 96]` |
-
-Lean は、ファイルを人が書いたかスクリプトが書いたかを区別せず、同じように検査します。
-スクリプトにバグがあって間違った定理を書き出せば、`lake build` が落ちます。
-
-</details>
 
 ビルドが通っているので、Z3 の答えも Lean の定理として確定しています。
 
@@ -498,6 +604,106 @@ $ python3 z3/sum_split.py
 
 本当の関係を足すと、本物の反例だけが **具体的に 15 個** 出ました。そして、**すべて奇数** というパターンが見えます。
 
+出力の最後の「Lean のファイルを書き出しました」は、題材 1 と同じく、スクリプトの `write_lean` 関数が、Z3 の見つけた反例を Lean の定理の文字列にして `LeanZ3Demo/SumSplitCounterexamples.lean` に保存したことを表します。中身は 5 で Lean が確かめます。
+
+<details><summary>スクリプトが Lean のファイルを書き出すコード（write_lean の全文）</summary>
+
+`main` は、Z3 で反例を列挙したあと（`found = enumerate_counterexamples(args.max)`）、その結果を `write_lean(found, args.max)` に渡しています。
+題材 1 と同じく、Z3 が見つけた n を f 文字列に埋め込んで、定理を 1 つずつ作ります。こちらは約数のような証拠は要らないので、反例ごとの定理は 1 行です。
+
+```python:z3/sum_split.py
+def write_lean(found: list[int], max_n: int) -> None:
+    ns = ", ".join(map(str, found))
+    lines = [
+        "import LeanZ3Demo.SumSplit",
+        "",
+        "/-!",
+        "# Z3 が見つけた反例（z3/sum_split.py が自動生成）",
+        "",
+        "Z3 の答えは信用せず、ここで Lean が 1 つずつ検査します。",
+        "-/",
+        "namespace LeanZ3Demo.SumSplit",
+        "",
+    ]
+    for nv in found:
+        lines += [
+            f"theorem counterexample_{nv} : sumSplit {nv} ≠ sumTo {nv} := by decide",
+            "",
+        ]
+    lines += [
+        f"/-- 反例が 1 つあれば、「すべての n で一致する」は偽 -/",
+        f"theorem sumSplit_not_correct : ¬ ∀ n, sumSplit n = sumTo n :=",
+        f"  fun h => counterexample_{found[0]} (h {found[0]})",
+        "",
+        f"/-- Z3 の列挙に漏れがない: n ≤ {max_n} で、反例として挙がらなかった n では一致する -/",
+        f"theorem no_other_counterexample :",
+        f"    ∀ n, n ≤ {max_n} → n ∉ [{ns}] → sumSplit n = sumTo n := by",
+        "  decide +kernel",
+        "",
+        "end LeanZ3Demo.SumSplit",
+        "",
+    ]
+    LEAN_FILE.write_text("\n".join(lines))
+```
+
+</details>
+
+<details><summary>書き出された LeanZ3Demo/SumSplitCounterexamples.lean（全文）</summary>
+
+```lean:LeanZ3Demo/SumSplitCounterexamples.lean
+import LeanZ3Demo.SumSplit
+
+/-!
+# Z3 が見つけた反例（z3/sum_split.py が自動生成）
+
+Z3 の答えは信用せず、ここで Lean が 1 つずつ検査します。
+-/
+namespace LeanZ3Demo.SumSplit
+
+theorem counterexample_1 : sumSplit 1 ≠ sumTo 1 := by decide
+
+theorem counterexample_3 : sumSplit 3 ≠ sumTo 3 := by decide
+
+theorem counterexample_5 : sumSplit 5 ≠ sumTo 5 := by decide
+
+theorem counterexample_7 : sumSplit 7 ≠ sumTo 7 := by decide
+
+theorem counterexample_9 : sumSplit 9 ≠ sumTo 9 := by decide
+
+theorem counterexample_11 : sumSplit 11 ≠ sumTo 11 := by decide
+
+theorem counterexample_13 : sumSplit 13 ≠ sumTo 13 := by decide
+
+theorem counterexample_15 : sumSplit 15 ≠ sumTo 15 := by decide
+
+theorem counterexample_17 : sumSplit 17 ≠ sumTo 17 := by decide
+
+theorem counterexample_19 : sumSplit 19 ≠ sumTo 19 := by decide
+
+theorem counterexample_21 : sumSplit 21 ≠ sumTo 21 := by decide
+
+theorem counterexample_23 : sumSplit 23 ≠ sumTo 23 := by decide
+
+theorem counterexample_25 : sumSplit 25 ≠ sumTo 25 := by decide
+
+theorem counterexample_27 : sumSplit 27 ≠ sumTo 27 := by decide
+
+theorem counterexample_29 : sumSplit 29 ≠ sumTo 29 := by decide
+
+/-- 反例が 1 つあれば、「すべての n で一致する」は偽 -/
+theorem sumSplit_not_correct : ¬ ∀ n, sumSplit n = sumTo n :=
+  fun h => counterexample_1 (h 1)
+
+/-- Z3 の列挙に漏れがない: n ≤ 30 で、反例として挙がらなかった n では一致する -/
+theorem no_other_counterexample :
+    ∀ n, n ≤ 30 → n ∉ [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29] → sumSplit n = sumTo n := by
+  decide +kernel
+
+end LeanZ3Demo.SumSplit
+```
+
+</details>
+
 ### 4. Lean: 主張を書き直す → ビルドが通る
 
 題材 1 では、主張の **範囲** を狭めて直しました。
@@ -530,7 +736,7 @@ Build completed successfully.
 
 ### 5. Lean: Z3 が見つけた反例を確かめる
 
-題材 1 と同じく、スクリプトが反例ごとの定理を書き出し、Lean が確かめます。
+3 でスクリプトが書き出した `SumSplitCounterexamples.lean` を、Lean が確かめます（全文は 3 の折りたたみにあります）。
 こちらは約数のような証拠は要らず、両辺を計算して比べる `decide` で確かめられます。
 
 ```lean:LeanZ3Demo/SumSplitCounterexamples.lean（スクリプトが生成）
@@ -545,19 +751,6 @@ theorem no_other_counterexample :
     ∀ n, n ≤ 30 → n ∉ [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29] → sumSplit n = sumTo n := by
   decide +kernel
 ```
-
-<details><summary>Python が Lean のファイルを書き出す仕組み（確認用）</summary>
-
-題材 1 の `write_lean` と同じく、Z3 が見つけた n を f 文字列に埋め込んで、定理を 1 つずつ作っています。
-
-```python:z3/sum_split.py
-for nv in found:  # Z3 が見つけた n ごとに
-    lines += [f"theorem counterexample_{nv} : sumSplit {nv} ≠ sumTo {nv} := by decide", ""]
-```
-
-ほかに、「すべての n で一致する」は偽、という定理と、「漏れがない」定理も書き出しています。
-
-</details>
 
 `sumSplit_not_correct` は、2 で証明できなかった主張「すべての n で一致する」が、本当に **偽** であることを反例 n = 1 で示します。
 2 のエラーは「反例がありうる」止まりでしたが、これで反例があることが確定します。
