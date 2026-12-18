@@ -7,7 +7,7 @@ tags:
   - テスト
   - 数学的帰納法
 private: false
-updated_at: '2026-12-15T19:03:01+09:00'
+updated_at: '2026-12-18T20:34:45+09:00'
 id: 03e369530a19f241b307
 organization_url_name: null
 slide: false
