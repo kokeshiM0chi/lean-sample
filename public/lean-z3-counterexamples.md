@@ -106,6 +106,66 @@ unsat
 **反例を探す** ときは、「主張が成り立たない」ことを条件として渡します。`sat` なら、返ってきたモデルが反例です。
 **反例を全部並べる（列挙する）** ときは、見つけた反例を「それ以外」という条件で除いて、もう一度 `check()` します。`unsat` になったら、範囲内の反例はすべて見つけたことになります。
 
+### Python から Z3 を呼び出す仕組み
+
+Z3 本体は Python のモジュールではなく、**C++ で書かれたソルバー** です。
+Microsoft Research で開発され、オープンソース（MIT ライセンス）として [GitHub の Z3Prover/z3](https://github.com/Z3Prover/z3) で公開されています。
+Python の `z3` モジュールは、その本体を Python から呼び出すための **窓口（バインディング）** で、Z3 のプロジェクトが公式に配布しています。
+
+| もの | 中身 | 入れ方の例 |
+| --- | --- | --- |
+| Z3 本体 | C++ をコンパイルしたライブラリ `libz3.dylib`（Linux は `libz3.so`、Windows は `libz3.dll`） | `pip install z3-solver` なら Python のモジュールに同梱される。`brew install z3` でも入る |
+| `z3` モジュール | Python のファイルだけ（`z3.py`、`z3core.py` など） | 同上 |
+
+`from z3 import ...` から本体までは、次のようにつながっています。
+
+```mermaid
+flowchart LR
+    A["euler.py<br/>from z3 import Solver, BitVec, ..."] --> B["z3 モジュール（Python）<br/>z3.py: Solver などのクラス"]
+    B --> C["z3core.py<br/>ctypes で libz3 を読み込み、<br/>C の関数を Python から呼べるようにする"]
+    C --> D["libz3（C++ の Z3 本体）<br/>実際に解く"]
+```
+
+- `import z3` すると、`z3core.py` が `ctypes`（Python 標準の、C のライブラリを呼ぶ仕組み）で `libz3` を探して読み込みます
+- `s = Solver()` の `s` は、`z3` モジュールの **`Solver` クラスのインスタンス** です。作られるときに、Z3 本体の関数 `Z3_mk_solver` を呼んで、本体側にソルバーを 1 つ作ります。`s` は、その本体側のソルバーへの参照を持っています
+- `s.add(...)` は本体の `Z3_solver_assert`、`s.check()` は `Z3_solver_check_assumptions`、`s.model()` は `Z3_solver_get_model` を呼びます。**実際に解いているのは `s.check()` を呼んだときの Z3 本体** です
+- `x > 3` や `wide(a) * wide(b) == ...` は、Python の比較や掛け算に見えますが、`z3` モジュールが演算子を置き換えていて、その場では計算せず **条件を表すオブジェクト**（`BoolRef`）を作るだけです
+
+実際に確かめると、次のようになります。
+
+```python
+import z3
+from z3 import Int, Solver
+
+print("z3 モジュール:", z3.__file__)
+print("Z3 のバージョン:", z3.get_version_string())
+
+s = Solver()
+print("type(s):", type(s))
+print("s.solver:", type(s.solver).__name__)
+
+x = Int("x")
+cond = x > 3
+print("type(x > 3):", type(cond))
+s.add(cond)
+print("s.check():", s.check())
+```
+
+```console
+z3 モジュール: /opt/homebrew/lib/python3.14/site-packages/z3/__init__.py
+Z3 のバージョン: 4.15.4
+type(s): <class 'z3.z3.Solver'>
+s.solver: SolverObj
+type(x > 3): <class 'z3.z3.BoolRef'>
+s.check(): sat
+```
+
+`s` は `z3.z3.Solver` クラスのインスタンスで、`s.solver` が本体側のソルバーへの参照（`SolverObj`）です。
+`x > 3` は `True` / `False` ではなく、条件を表す `BoolRef` になっています。
+
+この記事のスクリプトでも、Z3 を使っているのは **反例を探す関数の中だけ** です（`euler.py` と `sum_split.py` の `enumerate_counterexamples`、`sum_split.py` の `omega_constraints_only`）。
+Lean のファイルを書き出す `write_lean` や、主張を書き直す `fix_claim` は、Z3 が返した数（Python の普通の `int`）を文字列にしているだけで、Z3 は呼んでいません。
+
 ## 題材 1: オイラーの素数生成式
 
 `n² + n + 41` を n = 0 から順に計算すると、素数が続きます。
