@@ -70,15 +70,6 @@ theorem isPrimeUpTo_sound {p b : Nat} (h : isPrimeUpTo p b = true) : IsPrime p :
       omega
     exact hnd' q (by omega) hq2 (Nat.mod_eq_zero_of_dvd ⟨d, by rw [← hpq, Nat.mul_comm]⟩)
 
-/-! ## n = 0〜39 では本当に素数 -/
-
-/-- n = 0〜39 では本当にすべて素数（テストを 40 個書いて全部通ったのと同じ状況） -/
-theorem first_40_prime : ∀ n, n < 40 → IsPrime (euler n) := by
-  intro n hn
-  apply isPrimeUpTo_sound (b := 40)  -- euler 39 = 1601 < 41²
-  revert n
-  decide +kernel
-
 /-! ## 反例の確認に使う補題 -/
 
 /-- 約数 `d` が見つかれば、素数ではない -/
