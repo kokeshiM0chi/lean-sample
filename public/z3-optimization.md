@@ -31,7 +31,7 @@ Z3 は Microsoft Research が開発している SMT ソルバーです。「条�
 
 コードはすべてそのまま動きます。
 
-- サンプルコード: https://github.com/kokeshiM0chi/lean-sample/tree/main/z3-optimization-demo
+- サンプルコード: https://github.com/kokeshiM0chi/z3-optimization-sample
 - 動かした環境: Python 3.14.5、Z3 4.15.4
 
 ```console
