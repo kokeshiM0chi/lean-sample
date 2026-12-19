@@ -11,6 +11,7 @@ node_modules
 !/public/pbt-vs-formal-verification.md
 !/public/rust-test-vs-lean-proof.md
 !/public/lean-z3-counterexamples.md
+!/public/z3-optimization.md
 
 # 作業用のクローン
 /lean-sample/
