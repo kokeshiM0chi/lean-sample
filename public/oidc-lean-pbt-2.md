@@ -7,7 +7,7 @@ tags:
   - lean4
   - Go
 private: false
-updated_at: '2026-12-20T12:12:58+09:00'
+updated_at: '2026-12-20T17:21:18+09:00'
 id: 760999e1e4bc1d580fa9
 organization_url_name: null
 slide: false
