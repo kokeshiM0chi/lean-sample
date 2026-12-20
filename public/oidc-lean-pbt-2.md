@@ -819,24 +819,42 @@ func TestRedirectAllowed_MatchesLean(t *testing.T) {
 	checkRedirectMatchesLean(t, RedirectAllowed)
 }
 
-// code_verifier の生成器: unreserved な文字に、紛らわしい文字（"+" "/" "=" 空白、非 ASCII）を混ぜる。
+var (
+	unreservedRunes = []rune("ABCXYZabcxyz0189-._~")
+	trickyRunes     = []rune("+/= é日ａ") // unreserved ではない文字（空白、非 ASCII を含む）
+)
+
+// genVerifier は、紛らわしい code_verifier を作る。
+// 正しい形式の code_verifier（境界の前後の 40〜131 文字）を作ってから、0〜2 文字だけ紛らわしい文字に変える。
+// ときどき、まったくランダムな文字列も混ぜる。
 func genVerifier() *rapid.Generator[string] {
-	chars := rapid.OneOf(
-		rapid.RuneFrom([]rune("ABCXYZabcxyz0189-._~")),
-		rapid.RuneFrom([]rune("+/= é日ａ")),
-	)
-	return rapid.StringOfN(chars, 0, 140, -1)
+	near := rapid.Custom(func(t *rapid.T) string {
+		v := rapid.SliceOfN(rapid.RuneFrom(unreservedRunes), 40, 131).Draw(t, "base")
+		changes := rapid.IntRange(0, 2).Draw(t, "changes")
+		for range changes {
+			pos := rapid.IntRange(0, len(v)-1).Draw(t, "pos")
+			v[pos] = rapid.RuneFrom(trickyRunes).Draw(t, "tricky")
+		}
+		return string(v)
+	})
+	random := rapid.StringOfN(rapid.RuneFrom(append(append([]rune{}, unreservedRunes...), trickyRunes...)), 0, 140, -1)
+	return rapid.OneOf(near, near, near, random)
 }
 
-func TestVerifierValid_MatchesLean(t *testing.T) {
+// checkVerifierMatchesLean は、code_verifier の検証の実装 valid が、Lean のモデルと同じ判定をするかを確かめる。
+func checkVerifierMatchesLean(t *testing.T, valid func(string) bool) {
 	rapid.Check(t, func(t *rapid.T) {
 		v := genVerifier().Draw(t, "verifier")
-		got := VerifierValid(v)
+		got := valid(v)
 		want := ask(t, "verifier", v) == "true"
 		if got != want {
 			t.Fatalf("VerifierValid(%q)（%d 文字、%d バイト）= %v, Lean のモデルは %v", v, len([]rune(v)), len(v), got, want)
 		}
 	})
+}
+
+func TestVerifierValid_MatchesLean(t *testing.T) {
+	checkVerifierMatchesLean(t, VerifierValid)
 }
 
 func TestResolveCallback_MatchesLean(t *testing.T) {
@@ -872,7 +890,7 @@ func TestResolveCallback_MatchesLean(t *testing.T) {
 // 形式の正しい code_verifier から作った code_challenge は、形式が正しい。
 func TestS256_ChallengeValid(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
-		v := rapid.StringOfN(rapid.RuneFrom([]rune("ABCXYZabcxyz0189-._~")), 43, 128, -1).Draw(t, "verifier")
+		v := rapid.StringOfN(rapid.RuneFrom(unreservedRunes), 43, 128, -1).Draw(t, "verifier")
 		if c := S256(v); !ChallengeValid(c) {
 			t.Fatalf("S256(%q) = %q は形式が正しくない", v, c)
 		}

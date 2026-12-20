@@ -14,6 +14,7 @@ node_modules
 !/public/z3-optimization.md
 !/public/oidc-lean-pbt-1.md
 !/public/oidc-lean-pbt-2.md
+!/public/oidc-lean-pbt-3.md
 
 # 作業用のクローン
 /lean-sample/
