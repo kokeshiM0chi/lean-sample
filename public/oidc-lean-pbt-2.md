@@ -3,15 +3,17 @@ title: 第2回 redirect_uri の完全一致と、オープンリダイレクト 
 tags:
   - OIDC
   - OAuth
-  - セキュリティ
+  - Security
   - lean4
   - Go
 private: false
-updated_at: ''
-id: null
+updated_at: '2026-12-20T11:17:33+09:00'
+id: 760999e1e4bc1d580fa9
 organization_url_name: null
 slide: false
 ignorePublish: false
+posting_campaign_uuid: null
+agreed_posting_campaign_term: false
 ---
 
 :::note info
