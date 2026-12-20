@@ -20,7 +20,7 @@ agreed_posting_campaign_term: false
 **連載「Lean と PBT で確かめる OIDC ログイン」**
 
 1. **第1回 認証と認可、OIDC のログインの全体像（この記事）**
-2. 第2回 redirect_uri の完全一致と、オープンリダイレクト（予定）
+2. [第2回 redirect_uri の完全一致と、オープンリダイレクト](https://qiita.com/kokeshiM0chi/items/760999e1e4bc1d580fa9)
 3. 第3回 PKCE：認可コードの横取りを防ぐ（予定）
 4. 第4回 マルチログインと mix-up 攻撃：state と iss（予定）
 :::
