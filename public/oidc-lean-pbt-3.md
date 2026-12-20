@@ -22,7 +22,7 @@ agreed_posting_campaign_term: false
 1. [第1回 認証と認可、OIDC のログインの全体像](https://qiita.com/kokeshiM0chi/items/277c399a1b5b936cb0fb)
 2. [第2回 redirect_uri の完全一致と、オープンリダイレクト](https://qiita.com/kokeshiM0chi/items/760999e1e4bc1d580fa9)
 3. **第3回 PKCE で認可コードの横取りを防ぐ（この記事）**
-4. 第4回 マルチログインと mix-up 攻撃：state と iss（予定）
+4. [第4回 マルチログインと mix-up 攻撃：state と iss](https://qiita.com/kokeshiM0chi/items/a72a36c14055d62977ca)
 :::
 
 ## はじめに
