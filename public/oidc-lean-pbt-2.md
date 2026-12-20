@@ -857,7 +857,11 @@ func TestVerifierValid_MatchesLean(t *testing.T) {
 	checkVerifierMatchesLean(t, VerifierValid)
 }
 
-func TestResolveCallback_MatchesLean(t *testing.T) {
+// checkCallbackMatchesLean は、コールバックの照合の実装 resolve が、Lean のモデルと同じ判定をするかを確かめる。
+// 進行中のログイン（0〜4 個）と、コールバックの state と iss を作る。
+// state は、進行中のログインのどれかと同じものを選びやすくする。
+// iss は、OP の issuer に紛らわしいもの（末尾の "/"）と空文字（iss が付いていない）を混ぜる。
+func checkCallbackMatchesLean(t *testing.T, resolve func([]Pending, string, string) (int, bool)) {
 	states := []string{"", "s1", "s2", "S1"}
 	issuers := []string{"http://localhost:9001", "http://localhost:9002", "http://localhost:9001/"}
 	rapid.Check(t, func(t *rapid.T) {
@@ -868,7 +872,10 @@ func TestResolveCallback_MatchesLean(t *testing.T) {
 			}
 		}), 0, 4).Draw(t, "pending")
 		state := rapid.SampledFrom(states).Draw(t, "callback state")
-		iss := rapid.SampledFrom(issuers).Draw(t, "callback iss")
+		if len(pending) > 0 && rapid.IntRange(0, 2).Draw(t, "use pending state") > 0 {
+			state = pending[rapid.IntRange(0, len(pending)-1).Draw(t, "which")].State
+		}
+		iss := rapid.SampledFrom(append([]string{""}, issuers...)).Draw(t, "callback iss")
 
 		fields := []string{"callback", state, iss}
 		for _, p := range pending {
@@ -876,13 +883,17 @@ func TestResolveCallback_MatchesLean(t *testing.T) {
 		}
 		want := ask(t, fields...)
 		got := "none"
-		if i, ok := ResolveCallback(pending, state, iss); ok {
+		if i, ok := resolve(pending, state, iss); ok {
 			got = strconv.Itoa(i)
 		}
 		if got != want {
 			t.Fatalf("ResolveCallback(%v, %q, %q) = %s, Lean のモデルは %s", pending, state, iss, got, want)
 		}
 	})
+}
+
+func TestResolveCallback_MatchesLean(t *testing.T) {
+	checkCallbackMatchesLean(t, ResolveCallback)
 }
 
 // ---- プロパティベーステスト（Go の実装だけで確かめる） ----
